@@ -102,7 +102,7 @@ jobs:
 
       - name: Build recovery
         run: |
-          set -eux
+          set -ex
           cd "$HOME/twrp"
           export ALLOW_MISSING_DEPENDENCIES=true
           if [ "${{ inputs.twrp_branch }}" = "twrp-12.1" ]; then
