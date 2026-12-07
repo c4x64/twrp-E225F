@@ -41,8 +41,15 @@ Output: `out/target/product/f22/recovery.img` + `recovery.tar`.
   and `dtbo.img` from stock Android 11/13 firmware.
 - `TW_INCLUDE_CRYPTO` is off in this tree; FBE/metadata decryption is not
   enabled.
-- The prebuilt kernel is stock 4.14.186. To test the custom 4.14.357 kernel,
-  pass `kernel_artifact_run` and flash the resulting recovery.
+- Prebuilts now come from the final stock firmware **E225FXXSCDYE1**
+  (Android 13, `TP1A.220624.014`, kernel `4.14.186-27270957`, May 2025),
+  dumped from the device's `recovery`/`dtbo` partitions (the recovery kernel is
+  the one built to run a recovery ramdisk on this hardware):
+  - `prebuilt/Image.gz` — recovery.img kernel, sha256 `03a6632d...a7f2`
+  - `prebuilt/dtb` — recovery.img dtb table, sha256 `36688d6b...9a24`
+  - `prebuilt/dtbo.img` — dtbo partition trimmed to table size, sha256 `6c8f7c78...28ed`
+- To test the custom 4.14.357 kernel, pass `kernel_artifact_run` and flash the
+  resulting recovery.
 
 ## Status
 

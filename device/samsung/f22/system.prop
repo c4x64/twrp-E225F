@@ -1,5 +1,4 @@
 ro.display.series=Samsung F22
-ro.product.board=k69v1_64_titan_marmot
 ro.board.platform=mt6769t
 sys.usb.controller=musb-hdrc
 ro.boot.dynamic_partitions=true
