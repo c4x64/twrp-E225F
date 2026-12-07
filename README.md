@@ -56,3 +56,7 @@ Output: `out/target/product/f22/recovery.img` + `recovery.tar`.
 - Tree imported, CI written. **No successful recovery build or boot test yet.**
 - TWRP 12.1 is the first target; 14.1 is attempted after a working 12.1 image
   exists.
+
+## Maintainer
+
+prabhas (`c4x64`) — built and maintained for SM-E225F (f22).

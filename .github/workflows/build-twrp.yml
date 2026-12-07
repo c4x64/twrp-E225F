@@ -78,6 +78,15 @@ jobs:
           mkdir -p device/samsung
           cp -a "$GITHUB_WORKSPACE/tree/device/samsung/f22" device/samsung/f22
 
+      - name: Assemble prebuilt kernel
+        run: |
+          set -eux
+          cd "$HOME/twrp/device/samsung/f22/prebuilt"
+          if ls Image.gz.part* >/dev/null 2>&1; then
+            cat Image.gz.part* > Image.gz
+            sha256sum Image.gz
+          fi
+
       - name: Optional custom kernel
         if: inputs.kernel_artifact_run != ''
         env:
