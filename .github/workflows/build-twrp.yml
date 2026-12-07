@@ -1,0 +1,126 @@
+name: build-twrp
+
+on:
+  workflow_dispatch:
+    inputs:
+      twrp_branch:
+        description: "TWRP minimal-manifest branch (twrp-12.1 = stable 3.7.x, twrp-14.1 = dev)"
+        required: true
+        default: "twrp-12.1"
+      kernel_artifact_run:
+        description: "Optional customKernelF22 run id; replaces prebuilt Image.gz with that build's Image"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+        with:
+          path: tree
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          swap-storage: true
+
+      - name: Host dependencies
+        run: |
+          set -eux
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex fontconfig git gnupg \
+            gperf imagemagick liblz4-tool libssl-dev libxml2 libxml2-utils \
+            lzop openjdk-11-jdk openjdk-17-jdk pngcrush python-is-python3 \
+            python3 rsync schedtool squashfs-tools unzip xsltproc zip zlib1g-dev
+          df -h /
+
+      - name: Install repo
+        run: |
+          set -eux
+          mkdir -p "$HOME/bin"
+          curl -fsSL --retry 5 --retry-delay 3 \
+            https://storage.googleapis.com/git-repo-downloads/repo > "$HOME/bin/repo"
+          chmod +x "$HOME/bin/repo"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Sync TWRP source
+        env:
+          TWRP_BRANCH: ${{ inputs.twrp_branch }}
+        run: |
+          set -eux
+          git config --global user.name "ci"
+          git config --global user.email "ci@localhost"
+          mkdir -p "$HOME/twrp"
+          cd "$HOME/twrp"
+          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b "$TWRP_BRANCH"
+          repo sync -c -j"$(nproc)" --force-sync --no-clone-bundle --no-tags
+          du -sh . .repo
+          df -h /
+
+      - name: Install device tree
+        run: |
+          set -eux
+          cd "$HOME/twrp"
+          mkdir -p device/samsung
+          cp -a "$GITHUB_WORKSPACE/tree/device/samsung/f22" device/samsung/f22
+
+      - name: Optional custom kernel
+        if: inputs.kernel_artifact_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KERNEL_RUN: ${{ inputs.kernel_artifact_run }}
+        run: |
+          set -eux
+          cd "$HOME/twrp"
+          gh run download "$KERNEL_RUN" -R c4x64/customKernelF22 -n f22-kernel-image -D /tmp/kimg
+          IMG="$(find /tmp/kimg -name Image -type f | head -1)"
+          test -n "$IMG"
+          gzip -9 -c "$IMG" > device/samsung/f22/prebuilt/Image.gz
+          ls -la device/samsung/f22/prebuilt/Image.gz
+
+      - name: Prune unneeded AOSP projects
+        run: |
+          set -eux
+          cd "$HOME/twrp"
+          rm -rf cts developers development test vts platform_testing pdk sdk toolchain trusty
+          rm -rf .repo
+          df -h /
+
+      - name: Build recovery
+        run: |
+          set -eux
+          cd "$HOME/twrp"
+          export ALLOW_MISSING_DEPENDENCIES=true
+          if [ "${{ inputs.twrp_branch }}" = "twrp-12.1" ]; then
+            export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64
+          else
+            export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          fi
+          source build/envsetup.sh
+          lunch twrp_f22-eng
+          mka recoveryimage -j"$(nproc)"
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          cp out/target/product/f22/recovery.img out/target/product/f22/recovery.tar "$GITHUB_WORKSPACE/artifacts/"
+          ls -la "$GITHUB_WORKSPACE/artifacts"
+          sha256sum "$GITHUB_WORKSPACE/artifacts/"*
+
+      - name: Upload recovery
+        uses: actions/upload-artifact@v4
+        with:
+          name: twrp-f22-${{ inputs.twrp_branch }}
+          if-no-files-found: error
+          path: artifacts/*
