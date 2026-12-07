@@ -96,7 +96,8 @@ jobs:
         run: |
           set -eux
           cd "$HOME/twrp"
-          rm -rf cts developers development test vts platform_testing pdk sdk toolchain trusty
+          # keep test/ (assemble_vintf needs libvts_vintf_test_common)
+          rm -rf cts developers development platform_testing pdk sdk trusty
           rm -rf .repo
           df -h /
 
