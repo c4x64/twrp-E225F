@@ -78,6 +78,47 @@ jobs:
           mkdir -p device/samsung
           cp -a "$GITHUB_WORKSPACE/tree/device/samsung/f22" device/samsung/f22
 
+      - name: Patch libbinder for F22 kernel 4.14
+        run: |
+          set -eux
+          cd "$HOME/twrp"
+          python3 - <<'PYEOF'
+          import re
+          p = 'frameworks/native/libs/binder/ProcessState.cpp'
+          s = open(p).read()
+          original = s
+
+          # F22 recovery runs Samsung 4.14; this newer Binder ioctl returns EINVAL.
+          s = re.sub(
+              r"\n\s*uint32_t enable = DEFAULT_ENABLE_ONEWAY_SPAM_DETECTION;"
+              r"\n\s*result = ioctl\(fd, BINDER_ENABLE_ONEWAY_SPAM_DETECTION, &enable\);"
+              r"\n\s*if \(result == -1\) \{"
+              r"\n\s*ALOGD\([^;]*\);"
+              r"\n\s*\}",
+              "",
+              s,
+              count=1,
+          )
+          s = re.sub(
+              r"status_t ProcessState::enableOnewaySpamDetection\(bool enable\) \{\n.*?\n\}",
+              "status_t ProcessState::enableOnewaySpamDetection(bool enable) {\n"
+              "    (void)enable;\n"
+              "    return NO_ERROR;\n}",
+              s,
+              count=1,
+              flags=re.S,
+          )
+
+          if 'BINDER_ENABLE_ONEWAY_SPAM_DETECTION' in s:
+              print("\n".join(x for x in s.splitlines() if 'BINDER_ENABLE_ONEWAY_SPAM_DETECTION' in x))
+              raise SystemExit("unsupported Binder ioctl still referenced")
+          if s != original:
+              open(p, 'w').write(s)
+              print("removed unsupported BINDER_ENABLE_ONEWAY_SPAM_DETECTION")
+          else:
+              print("BINDER_ENABLE_ONEWAY_SPAM_DETECTION absent in source")
+          PYEOF
+
       - name: Patch TWRP crypto startup
         run: |
           set -eux
