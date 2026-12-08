@@ -102,6 +102,23 @@ jobs:
           open(p, 'w').write(s)
           PYEOF
 
+      - name: Drop unused libresetprop link
+        run: |
+          set -eux
+          cd "$HOME/twrp"
+          python3 - <<'PYEOF'
+          # TWRP 12.1 links libresetprop whenever crypto is enabled, but the
+          # Soong module is never installed into the recovery ramdisk, so
+          # /system/bin/recovery dies in the linker with status 1.
+          # This device defines no TW_OVERRIDE_SYSTEM_PROPS, so the feature is
+          # inert and the guard can be cleared safely.
+          p = 'bootable/recovery/Android.mk'
+          s = open(p).read()
+          assert 'TW_INCLUDE_LIBRESETPROP := true' in s, 'resetprop flag not found'
+          s = s.replace('TW_INCLUDE_LIBRESETPROP := true', 'TW_INCLUDE_LIBRESETPROP :=')
+          open(p, 'w').write(s)
+          PYEOF
+
       - name: Assemble prebuilt kernel
         run: |
           set -eux

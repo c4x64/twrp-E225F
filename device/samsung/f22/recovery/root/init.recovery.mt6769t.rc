@@ -26,6 +26,7 @@
 #
 
 on init
+    write /dev/kmsg "TWRP-DEBUG init reached"
     # unlink /efs > /mnt/vendor/efs
     rm /efs
     mkdir /efs
@@ -141,4 +142,11 @@ service vendor.gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-ser
     group root 5678
     setenv LD_LIBRARY_PATH /vendor/lib64:/vendor/lib64/hw:/system/lib64
     disabled
+    seclabel u:r:recovery:s0
+
+# Crash evidence recorder: mirrors kernel + TWRP logs into misc, clears BCB
+service crashlog /system/bin/sh /system/etc/crashlog.sh
+    class core
+    user root
+    group root
     seclabel u:r:recovery:s0
