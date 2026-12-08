@@ -15,7 +15,8 @@ import sys
 
 # Exact cpio member names, relative to the ramdisk root.
 DROP = {
-    # Fastboot userspace daemon: only used by the Fastboot button.
+    # Fastboot userspace daemon dropped to fit the 32 MiB recovery partition;
+    # Fastboot button cannot work in this slim build.
     "system/bin/fastbootd",
     # Interactive shells/tools not used by recovery boot or crypto.
     "system/bin/bash",
@@ -26,18 +27,13 @@ DROP = {
     "system/bin/lsof",
     "system/bin/htop",
     "system/bin/powertop",
-    # avbctl is only used by the AVB menu entries.
-    "system/bin/avbctl",
-    # Build metadata, not consumed at runtime.
-    "ramdisk-files.txt",
-    "ramdisk-files.sha256sum",
+    # Keep avbctl for AVB menu entries when it fits.
+    # Keep ramdisk-files.txt / ramdisk-files.sha256sum for TWRP self-flash.
     # Orphaned shared objects: nothing in the ramdisk has a DT_NEEDED
     # reference to these (verified against the built image).
     "system/lib64/libclang_rt.ubsan_standalone-aarch64-android.so",
     "system/lib64/libssh.so",
     "system/lib64/libncurses.so",
-    "system/lib64/libincfs.so",
-    "system/lib64/liblz4.so",
 }
 
 REQUIRED = (
