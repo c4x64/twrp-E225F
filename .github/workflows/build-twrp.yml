@@ -78,6 +78,30 @@ jobs:
           mkdir -p device/samsung
           cp -a "$GITHUB_WORKSPACE/tree/device/samsung/f22" device/samsung/f22
 
+      - name: Patch TWRP crypto startup
+        run: |
+          set -eux
+          cd "$HOME/twrp"
+          python3 - <<'PYEOF'
+          p = 'bootable/recovery/partitionmanager.cpp'
+          s = open(p).read()
+          call = '\n\t\tDecrypt_Data();'
+          assert call in s, 'Decrypt_Data call not found'
+          inject = (
+              '\n'
+              '\t\t// prabhas: ensure vendor + vndk ready for keymaster/gatekeeper before crypto\n'
+              '\t\tif (ven && !ven->Is_Mounted())\n'
+              '\t\t\tven->Mount(Display_Error);\n'
+              '\t\tif (sys && !sys->Is_Mounted())\n'
+              '\t\t\tsys->Mount(Display_Error);\n'
+              '\t\tproperty_set("twrp.vendor_mounted", "1");\n'
+              '\t\tsleep(3);\n'
+              '\t\tDecrypt_Data();'
+          )
+          s = s.replace(call, inject, 1)
+          open(p, 'w').write(s)
+          PYEOF
+
       - name: Assemble prebuilt kernel
         run: |
           set -eux

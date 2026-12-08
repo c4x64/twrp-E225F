@@ -1,6 +1,6 @@
 /boot			emmc	/dev/block/platform/bootdevice/by-name/boot		flags=backup=1;flashimg;display="Boot"
 /cache			ext4	/dev/block/platform/bootdevice/by-name/cache
-/efs			emmc	/dev/block/platform/bootdevice/by-name/efs		flags=backup=1;display="EFS"
+/mnt/vendor/efs	ext4	/dev/block/platform/bootdevice/by-name/efs		flags=backup=1;display="EFS";mounttodecrypt
 /sec_efs		emmc	/dev/block/platform/bootdevice/by-name/sec_efs	flags=backup=1;display="Secondary EFS"
 
 
