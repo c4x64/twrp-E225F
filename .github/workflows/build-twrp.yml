@@ -78,6 +78,12 @@ jobs:
           mkdir -p device/samsung
           cp -a "$GITHUB_WORKSPACE/tree/device/samsung/f22" device/samsung/f22
 
+      - name: Patch recovery startup robustness + F22 + UI syntax
+        run: |
+          set -eux
+          cd "$HOME/twrp"
+          python3 "$GITHUB_WORKSPACE/tree/device/samsung/f22/tools/patch_twrp_robustness_ci.py"
+
       - name: Patch libbinder for F22 kernel 4.14
         run: |
           set -eux
