@@ -11,6 +11,11 @@ on:
         description: "Optional customKernelF22 run id; replaces prebuilt Image.gz with that build's Image"
         required: false
         default: ""
+      disable_crypto:
+        description: "Fallback: build TWRP without attempting data decryption; main menu still boots, /data stays encrypted"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -126,25 +131,40 @@ jobs:
           PYEOF
 
       - name: Patch TWRP crypto startup
+        env:
+          DISABLE_CRYPTO: ${{ inputs.disable_crypto }}
         run: |
           set -eux
           cd "$HOME/twrp"
           python3 - <<'PYEOF'
+          import os
+
           p = 'bootable/recovery/partitionmanager.cpp'
           s = open(p).read()
           call = '\n\t\tDecrypt_Data();'
           assert call in s, 'Decrypt_Data call not found'
-          inject = (
-              '\n'
-              '\t\t// prabhas: ensure vendor + vndk ready for keymaster/gatekeeper before crypto\n'
-              '\t\tif (ven && !ven->Is_Mounted())\n'
-              '\t\t\tven->Mount(Display_Error);\n'
-              '\t\tif (sys && !sys->Is_Mounted())\n'
-              '\t\t\tsys->Mount(Display_Error);\n'
-              '\t\tproperty_set("twrp.vendor_mounted", "1");\n'
-              '\t\tsleep(3);\n'
-              '\t\tDecrypt_Data();'
-          )
+
+          disable_crypto = os.environ.get('DISABLE_CRYPTO', '').lower() == 'true'
+          if disable_crypto:
+              print('disable_crypto=true: replace Decrypt_Data with no-decryption fallback')
+              inject = (
+                  '\n'
+                  '\t\t// disable_crypto fallback: leave data untouched; no keymaster/FBE setup\n'
+                  '\t\tDataManager::SetValue(TW_IS_ENCRYPTED, 0);'
+              )
+          else:
+              inject = (
+                  '\n'
+                  '\t\t// prabhas: ensure vendor + vndk ready for keymaster/gatekeeper before crypto\n'
+                  '\t\tif (ven && !ven->Is_Mounted())\n'
+                  '\t\t\tven->Mount(Display_Error);\n'
+                  '\t\tif (sys && !sys->Is_Mounted())\n'
+                  '\t\t\tsys->Mount(Display_Error);\n'
+                  '\t\tproperty_set("twrp.vendor_mounted", "1");\n'
+                  '\t\tsleep(3);\n'
+                  '\t\tDecrypt_Data();'
+              )
+
           s = s.replace(call, inject, 1)
           open(p, 'w').write(s)
           PYEOF
