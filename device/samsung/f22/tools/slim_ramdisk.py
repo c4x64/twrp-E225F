@@ -15,6 +15,12 @@ import sys
 
 # Exact cpio member names, relative to the ramdisk root.
 DROP = {
+    # /odm/* symlinks point into /vendor/odm/*, and /vendor/odm is a symlink
+    # back to /odm, forming a symlink loop. With no ODM partition mounted,
+    # libvintf cannot read /odm/etc/vintf/manifest.xml and returns a null
+    # device HAL manifest, which crashes keystore2 at boot. Leave /odm empty;
+    # TWRP can still mount the odm partition itself later.
+    #
     # Fastboot userspace daemon dropped to fit the 32 MiB recovery partition;
     # Fastboot button cannot work in this slim build.
     "system/bin/fastbootd",
@@ -41,6 +47,7 @@ REQUIRED = (
     "system/bin/recovery",
     "system/bin/keystore2",
     "system/lib64/libc.so",
+    "system/etc/vintf/manifest.xml",
 )
 
 
@@ -90,7 +97,7 @@ def main():
     kept = []
     dropped = []
     for name, raw in entries:
-        if name in DROP:
+        if name in DROP or name.startswith("odm/"):
             dropped.append(name)
         else:
             kept.append(raw)

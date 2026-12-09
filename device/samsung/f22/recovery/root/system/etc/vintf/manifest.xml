@@ -1,0 +1,22 @@
+<!--
+    Minimal framework VINTF manifest for recovery.
+
+    The stock Samsung framework manifest is version 5.0 and uses syntax this
+    recovery's libvintf cannot parse, leaving GetFrameworkHalManifest() == null.
+    ServiceManager then rejects keystore2's AIDL registration
+    (android.system.keystore2.IKeystoreService/default) because it requires
+    a VINTF declaration, and keystore2 panics on boot, blocking FBE
+    metadata/data decryption.
+
+    Declare only what recovery needs: keystore2.
+-->
+<manifest version="1.0" type="framework">
+    <hal format="aidl">
+        <name>android.system.keystore2</name>
+        <version>2</version>
+        <interface>
+            <name>IKeystoreService</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
+</manifest>
