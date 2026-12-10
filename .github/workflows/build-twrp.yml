@@ -16,6 +16,11 @@ on:
         required: false
         default: false
         type: boolean
+      disable_fbe:
+        description: "GSI/no-FBE: mark /data encryptable in the recovery fstab (implies disable_crypto)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -83,6 +88,22 @@ jobs:
           mkdir -p device/samsung
           cp -a "$GITHUB_WORKSPACE/tree/device/samsung/f22" device/samsung/f22
 
+      - name: Patch recovery fstab for no-FBE data
+        if: inputs.disable_fbe
+        run: |
+          set -eux
+          cd "$HOME/twrp"
+          python3 - <<'PYEOF'
+          p = 'device/samsung/f22/recovery/root/system/etc/recovery.fstab'
+          s = open(p).read()
+          old = 'fileencryption=aes-256-xts:aes-256-cts:v2,keydirectory=/metadata/vold/metadata_encryption'
+          assert old in s, 'FBE flags not found in recovery fstab'
+          s = s.replace(old, 'encryptable')
+          open(p, 'w').write(s)
+          print('patched /data fstab to encryptable')
+          PYEOF
+          grep -n '/data' device/samsung/f22/recovery/root/system/etc/recovery.fstab
+
       - name: Patch recovery startup robustness + F22 + UI syntax
         run: |
           set -eux
@@ -132,7 +153,7 @@ jobs:
 
       - name: Patch TWRP crypto startup
         env:
-          DISABLE_CRYPTO: ${{ inputs.disable_crypto }}
+          DISABLE_CRYPTO: ${{ inputs.disable_crypto || inputs.disable_fbe }}
         run: |
           set -eux
           cd "$HOME/twrp"
